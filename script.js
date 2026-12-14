@@ -2,9 +2,8 @@
 //  ✏️ ตั้งค่าตรงนี้ (แก้แค่ส่วนนี้ก็พอ ข้างล่างไม่ต้องแตะ)
 // =====================================================================
 
-// วันที่เริ่มคบกัน  รูปแบบ: 'ปี-เดือน-วันTชั่วโมง:นาที:วินาที'
-// ⚠️ ปีใช้ ค.ศ. นะ (เช่น พ.ศ. 2567 = ค.ศ. 2024)
-const START_DATE = '2024-12-14T00:00:00';
+// วัน-เวลาเป้าหมายสำหรับนับถอยหลัง  รูปแบบ: 'ปี-เดือน-วันTชั่วโมง:นาที:วินาที+07:00'
+const TARGET_DATE = '2026-12-15T00:00:00+07:00';
 
 // ความดังเพลงพื้นหลัง 0 ถึง 1 (0.5 = ครึ่งหนึ่ง)
 const MUSIC_VOLUME = 0.6;
@@ -13,36 +12,49 @@ const MUSIC_VOLUME = 0.6;
 
 document.addEventListener('DOMContentLoaded', function () {
 
-    // --- ตัวนับเวลาที่คบกัน ---
-    const startDate = new Date(START_DATE);
+    // --- ตัวนับเวลาถอยหลัง + ล็อคหน้าเปิดของขวัญ ---
+    const targetDate = new Date(TARGET_DATE);
     const countdownElement = document.getElementById('countdown');
+    const lockStatus = document.getElementById('lock-status');
+    const lockCountdown = document.getElementById('lock-countdown');
+    const overlay = document.getElementById('intro-overlay');
+    const openBtn = document.getElementById('open-gift-btn');
 
-    function updateTogether() {
-        const now = new Date();
-
-        let years = now.getFullYear() - startDate.getFullYear();
-        let months = now.getMonth() - startDate.getMonth();
-        let days = now.getDate() - startDate.getDate();
-        let hours = now.getHours() - startDate.getHours();
-        let minutes = now.getMinutes() - startDate.getMinutes();
-        let seconds = now.getSeconds() - startDate.getSeconds();
-
-        if (seconds < 0) { seconds += 60; minutes--; }
-        if (minutes < 0) { minutes += 60; hours--; }
-        if (hours < 0) { hours += 24; days--; }
-        if (days < 0) {
-            const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
-            days += prevMonth.getDate();
-            months--;
+    let countdownTimer = null;
+    function updateCountdown() {
+        const diff = targetDate - new Date();
+        if (diff <= 0) {
+            if (countdownElement) {
+                countdownElement.innerHTML = '🎉 สุขสันต์วันเกิดนะ baifern! ถึงวันเกิดเธอแล้ว 💖';
+            }
+            if (lockStatus) lockStatus.textContent = 'ถึงเวลาแล้ว! กดเปิดของขวัญได้เลย 🎉';
+            if (lockCountdown) lockCountdown.textContent = '';
+            if (openBtn) {
+                openBtn.disabled = false;
+                openBtn.textContent = 'แตะเพื่อเปิด 🎁';
+                openBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                openBtn.classList.add('hover:scale-105');
+            }
+            if (countdownTimer) clearInterval(countdownTimer);
+            return;
         }
-        if (months < 0) { months += 12; years--; }
 
-        countdownElement.innerHTML =
-            `${years} ปี ${months} เดือน ${days} วัน <br> ${hours} ชั่วโมง ${minutes} นาที ${seconds} วินาที`;
+        if (overlay) document.body.style.overflow = 'hidden';
+
+        const totalSeconds = Math.floor(diff / 1000);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        const text = `${days} วัน ${hours} ชั่วโมง ${minutes} นาที ${seconds} วินาที`;
+        if (countdownElement) countdownElement.innerHTML = text;
+        if (lockStatus) lockStatus.textContent = 'ของขวัญชิ้นนี้จะเปิดได้เมื่อถึงวันที่ 15 ธ.ค. เวลา 00:00 น. 🎂';
+        if (lockCountdown) lockCountdown.textContent = text;
     }
-    if (countdownElement) {
-        setInterval(updateTogether, 1000);
-        updateTogether();
+    if (countdownElement || lockCountdown) {
+        updateCountdown();
+        countdownTimer = setInterval(updateCountdown, 1000);
     }
 
     // --- แอนิเมชันตอนเลื่อนหน้า ---
@@ -109,8 +121,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // =================================================================
     const music = document.getElementById('bg-music');
     const musicBtn = document.getElementById('music-toggle');
-    const overlay = document.getElementById('intro-overlay');
-    const openBtn = document.getElementById('open-gift-btn');
     let musicWanted = true;       // ผู้ใช้อยากให้เพลงเล่นไหม (กดปุ่มปิดแล้วจะเป็น false)
     let pausedForVideo = false;   // หยุดเพราะมีวิดีโอเล่นอยู่
 
@@ -128,9 +138,11 @@ document.addEventListener('DOMContentLoaded', function () {
         music.play().then(refreshMusicBtn).catch(refreshMusicBtn);
     }
 
-    // หน้าจอ "แตะเพื่อเปิด" → ปิดหน้าจอแล้วเริ่มเพลง
+    // หน้าจอ "แตะเพื่อเปิด" → ปิดหน้าจอแล้วเริ่มเพลง (เปิดได้เมื่อถึงเวลาเป้าหมายแล้ว)
     if (overlay && openBtn) {
         openBtn.addEventListener('click', () => {
+            if (new Date() < targetDate) return;
+            document.body.style.overflow = '';
             overlay.classList.add('hide');
             setTimeout(() => overlay.remove(), 800);
             playMusic();
@@ -160,7 +172,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ตอนวิดีโอ (ที่มีเสียง) เล่น → หยุดเพลงไว้ก่อน, วิดีโอหยุด/จบ → เล่นเพลงต่อ
     document.querySelectorAll('.video-card video').forEach((video) => {
         video.addEventListener('play', () => {
-            if (music && !music.paused) {
+            if (!video.muted && music && !music.paused) {
                 music.pause();
                 pausedForVideo = true;
             }
